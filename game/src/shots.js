@@ -28,7 +28,7 @@ function stageMotion(world, ui) {
   ui.tool = 'ball';
 }
 
-/** Collapse: a tall tower the moment a fast ball takes its base out. */
+/** Collapse: a tall tower caught the moment a fast ball takes its base out. */
 function stageCollapse(world, ui) {
   const size = MATERIALS.crate.width;
   const base = GROUND_Y - size / 2;
@@ -36,14 +36,17 @@ function stageCollapse(world, ui) {
   for (const [dx, dy] of [[0, 0], [48, 0], [96, 0], [24, 1], [72, 1], [48, 2]]) {
     spawnPiece(world, 'crate', 830 + dx, base - dy * (size + 1), 0);
   }
-  const x = 500;
-  for (let i = 0; i < 7; i++) spawnPiece(world, 'crate', x, base - i * (size + 1), 0);
-  spawnPiece(world, 'plank', x, base - 7 * (size + 1) - 12, 0);
-  spawnPiece(world, 'ball', x, base - 7 * (size + 1) - 46, 0);
-  steps(world, 55);
-  const ball = spawnPiece(world, 'ball', 190, base - 12, 0);
-  if (ball) ball.vx = 1020;
-  steps(world, 34);
+  // The tower: a two-crate base, a five-crate column, a plank and a cap.
+  const x = 520;
+  spawnPiece(world, 'crate', x - 24, base, 0);
+  spawnPiece(world, 'crate', x + 24, base, 0);
+  for (let i = 1; i < 6; i++) spawnPiece(world, 'crate', x, base - i * (size + 1), 0);
+  spawnPiece(world, 'plank', x, base - 6 * (size + 1) - 12, 0);
+  spawnPiece(world, 'crate', x, base - 6 * (size + 1) - 47, 0);
+  steps(world, 60);
+  const ball = spawnPiece(world, 'ball', 180, base - 12, 0);
+  if (ball) ball.vx = 940;
+  steps(world, 21);
   ui.tool = 'crate';
 }
 
@@ -69,9 +72,9 @@ function stageBuild(world, ui) {
 function stageResult(world, ui) {
   buildTowerScene(world, 400);
   buildCarScene(world, 730);
-  const ball = spawnPiece(world, 'ball', 1149, 320, 0);
+  const ball = spawnPiece(world, 'ball', 1144, 320, 0);
   if (ball) ball.vx = 0;
-  steps(world, 175);
+  steps(world, 200);
   ui.tool = 'crate';
 }
 

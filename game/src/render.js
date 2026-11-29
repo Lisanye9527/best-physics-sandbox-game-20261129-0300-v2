@@ -246,7 +246,7 @@ function drawHoop(ctx, world) {
       ctx.strokeRect(body.x - body.hw, body.y - body.hh, body.hw * 2, body.hh * 2);
       ctx.strokeStyle = '#e2713a';
       ctx.lineWidth = 2.5;
-      ctx.strokeRect(body.x - body.hw - 13, body.y + 8, 26, 22);
+      ctx.strokeRect(body.x - 11, body.y + 4, 22, 20);
     } else if (body.kind === 'rim') {
       ctx.fillStyle = '#e2571e';
       roundRect(ctx, body.x - body.hw, body.y - body.hh, body.hw * 2, body.hh * 2, 4);

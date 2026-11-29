@@ -67,7 +67,7 @@ function pointVelocity(body, px, py) {
 
 /** Add an impulse at a world point: pushes and, off-centre, turns the body. */
 function applyImpulse(body, jx, jy, px, py) {
-  if (body.invMass === 0) return;
+  if (body.invMass === 0 || body.sleeping) return;
   body.vx += jx * body.invMass;
   body.vy += jy * body.invMass;
   body.va += body.invInertia * ((px - body.x) * jy - (py - body.y) * jx);
@@ -203,15 +203,27 @@ function boxBox(a, b, out) {
     bestNx = -bestNx;
     bestNy = -bestNy;
   }
-  // Contact points: the corners of each box that lie inside the other.
+  // Contact points: the corners of each box that lie inside the other,
+  // deduplicated; of those, the pair spread widest along the tangent, so a
+  // face resting on a face is held at both ends and cannot rock on a
+  // diagonal pair of corners.
   const points = [];
   for (const c of boxCorners(a)) if (pointInBox(c.x, c.y, b)) points.push(c);
   for (const c of boxCorners(b)) if (pointInBox(c.x, c.y, a)) points.push(c);
   if (points.length === 0) {
     points.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
   }
-  points.sort((p, q) => q.y - p.y);
-  for (const p of points.slice(0, 2)) {
+  const unique = points.filter(
+    (p, i) => points.findIndex((q) => Math.abs(q.x - p.x) < 2 && Math.abs(q.y - p.y) < 2) === i,
+  );
+  let chosen = unique;
+  if (unique.length > 2) {
+    const tx = -bestNy;
+    const ty = bestNx;
+    const byTangent = [...unique].sort((p, q) => p.x * tx + p.y * ty - (q.x * tx + q.y * ty));
+    chosen = [byTangent[0], byTangent[byTangent.length - 1]];
+  }
+  for (const p of chosen) {
     out.push({ a, b, nx: bestNx, ny: bestNy, depth: bestDepth, px: p.x, py: p.y });
   }
 }
@@ -286,10 +298,24 @@ function correctContactPosition(c) {
   if (total === 0) return;
   const push = Math.max(c.depth - 0.5, 0) * 0.7;
   if (push <= 0) return;
-  c.a.x -= c.nx * push * (c.a.invMass / total);
-  c.a.y -= c.ny * push * (c.a.invMass / total);
-  c.b.x += c.nx * push * (c.b.invMass / total);
-  c.b.y += c.ny * push * (c.b.invMass / total);
+  const cx = c.nx * push;
+  const cy = c.ny * push;
+  c.a.x -= cx * (c.a.invMass / total);
+  c.a.y -= cy * (c.a.invMass / total);
+  c.b.x += cx * (c.b.invMass / total);
+  c.b.y += cy * (c.b.invMass / total);
+  // A share of the same push goes into turning each body about the contact
+  // point, so a box resting tilted on a corner is levelled by the push
+  // instead of keeping its tilt and creeping off its stack.
+  const turn = (body, sign) => {
+    if (body.invInertia === 0) return;
+    const rx = c.px - body.x;
+    const ry = c.py - body.y;
+    const delta = body.invInertia * (rx * cy - ry * cx) * sign * 0.55;
+    body.angle += Math.max(-0.03, Math.min(0.03, delta));
+  };
+  turn(c.a, -1);
+  turn(c.b, 1);
 }
 
 /**
@@ -366,9 +392,23 @@ const MAX_SPIN = 32;
  * hard hits, for effects. Sleeping bodies are skipped unless touched.
  */
 export function simulate(bodies, pins, dt, gravity, drive = 0, onImpact = null) {
-  const substeps = 4;
+  const substeps = 5;
   const h = dt / substeps;
   const contacts = [];
+  // Waking a body also wakes whatever is pinned to it: a car is one machine,
+  // and a sleeping chassis must not anchor its wheels in place.
+  const wakeLinked = (body) => {
+    wake(body);
+    for (const pin of pins) {
+      if (pin.a === body) wake(pin.b);
+      if (pin.b === body) wake(pin.a);
+    }
+  };
+  // Driving wakes the pinned wheels: a car that settled to sleep must still
+  // answer the arrow keys.
+  if (drive !== 0) {
+    for (const body of bodies) if (body.motor) wakeLinked(body);
+  }
   for (let s = 0; s < substeps; s++) {
     for (const body of bodies) {
       if (body.invMass === 0 || body.sleeping) continue;
@@ -400,13 +440,13 @@ export function simulate(bodies, pins, dt, gravity, drive = 0, onImpact = null) 
         const before = contacts.length;
         collidePair(a, b, contacts);
         if (contacts.length > before) {
-          if (a.sleeping && (Math.abs(b.vx) + Math.abs(b.vy) > 24 || b.invMass === 0)) wake(a);
-          if (b.sleeping && (Math.abs(a.vx) + Math.abs(a.vy) > 24 || a.invMass === 0)) wake(b);
+          if (a.sleeping && (Math.abs(b.vx) + Math.abs(b.vy) > 24 || b.invMass === 0)) wakeLinked(a);
+          if (b.sleeping && (Math.abs(a.vx) + Math.abs(a.vy) > 24 || a.invMass === 0)) wakeLinked(b);
         }
       }
     }
     for (const c of contacts) prepareContact(c);
-    for (let iter = 0; iter < 8; iter++) {
+    for (let iter = 0; iter < 10; iter++) {
       for (const c of contacts) solveContactVelocity(c);
       for (const pin of pins) solvePinVelocity(pin);
     }

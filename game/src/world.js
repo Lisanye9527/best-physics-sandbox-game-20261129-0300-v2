@@ -38,7 +38,7 @@ export function makeWorld(random) {
   // the knobs is a touch narrower than a ball, so a centred ball scores and
   // then sits in the basket instead of falling straight through.
   addStatic('pole', 1196, (GROUND_Y + 396) / 2, 7, (GROUND_Y - 396) / 2);
-  addStatic('board', 1186, 392, 7, 38);
+  addStatic('board', 1184, 392, 16, 38);
   addStatic('rim', 1120, 428, 9, 5);
   addStatic('rim', 1178, 428, 9, 5);
   return world;
@@ -233,7 +233,7 @@ export function buildTowerScene(world, cx) {
     spawnPiece(world, 'crate', towerX, base - i * (size + 1), 0);
   }
   spawnPiece(world, 'plank', towerX, base - 5 * (size + 1) - 12, 0);
-  spawnPiece(world, 'ball', towerX, base - 5 * (size + 1) - 46, 0);
+  spawnPiece(world, 'crate', towerX, base - 5 * (size + 1) - 47, 0);
 }
 
 /** A car — plank chassis, two pinned wheels, a crate of cargo — and its ramp. */
